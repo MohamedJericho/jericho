@@ -29,7 +29,10 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.JERICHO_KEYSTORE_B64 }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then echo "JERICHO_KEYSTORE_B64 secret is missing"; exit 1; fi
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "No JERICHO_KEYSTORE_B64 secret: building a test APK signed with the debug key."
+            exit 0
+          fi
           mkdir -p app/signature
           printf '%s' "$KEYSTORE_B64" | base64 -d > app/signature/jericho.keystore
           ls -l app/signature/jericho.keystore
