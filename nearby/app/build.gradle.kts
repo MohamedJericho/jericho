@@ -19,7 +19,7 @@ android {
 
     signingConfigs {
         create("jericho") {
-            val storePath = System.getenv("JERICHO_STORE_FILE")
+            val storePath = System.getenv("JERICHO_STORE_FILE")?.takeIf { it.isNotBlank() }
             if (storePath != null && file(storePath).exists()) {
                 storeFile = file(storePath)
                 storePassword = System.getenv("JERICHO_STORE_PASSWORD")
@@ -32,7 +32,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (file(System.getenv("JERICHO_STORE_FILE") ?: "none").exists()) {
+            if ((System.getenv("JERICHO_STORE_FILE") ?: "").isNotBlank() && file(System.getenv("JERICHO_STORE_FILE")).exists()) {
                 signingConfig = signingConfigs.getByName("jericho")
             }
         }
