@@ -42,7 +42,17 @@ jobs:
           JERICHO_STORE_PASSWORD: ${{ secrets.JERICHO_STORE_PASSWORD }}
           JERICHO_KEY_ALIAS: ${{ secrets.JERICHO_KEY_ALIAS }}
           JERICHO_KEY_PASSWORD: ${{ secrets.JERICHO_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleFdroidRelease --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:assembleFdroidRelease --stacktrace 2>&1 | tee /tmp/gradle.log
+      - name: Publish the Gradle log when the build fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tail -c 150000 /tmp/gradle.log > /tmp/gradle-tail.log || true
+          TAG="log-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" /tmp/gradle-tail.log --title "Build log $TAG" --notes "Gradle log tail of the failed build" || true
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
