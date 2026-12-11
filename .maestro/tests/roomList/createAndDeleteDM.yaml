@@ -1,0 +1,35 @@
+appId: ${MAESTRO_APP_ID}
+---
+# Purpose: Test the creation and deletion of a DM room.
+- tapOn: "Create room"
+- tapOn: "Search for someone"
+- inputText: ${MAESTRO_INVITEE1_MXID}
+# The user directory search on the server can be slow
+- extendedWaitUntil:
+    visible:
+      text: ${MAESTRO_INVITEE1_MXID}
+      index: 1
+    timeout: 30000
+- tapOn:
+    text: ${MAESTRO_INVITEE1_MXID}
+    index: 1
+- runFlow:
+    when:
+      visible: 'Start a chat with this new contact?'
+    commands:
+      - tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Send invite?'
+    commands:
+      - tapOn: 'Send invite'
+- takeScreenshot: build/maestro/330-createAndDeleteDM
+- tapOn: "maestroelement2"
+- scroll
+- tapOn: "Leave room"
+- tapOn: "Leave"
+- runFlow:
+    when:
+      visible: 'You need an invite in order to join'
+    commands:
+      - tapOn: "Back"

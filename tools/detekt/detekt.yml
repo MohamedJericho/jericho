@@ -1,0 +1,369 @@
+# Copyright (c) 2025 Element Creations Ltd.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-Element-Commercial.
+# Please see LICENSE files in the repository root for full details.
+
+# Default rules: https://github.com/detekt/detekt/blob/main/detekt-core/src/main/resources/default-detekt-config.yml
+
+style:
+  BracesOnWhenStatements:
+    active: false
+  CascadingCallWrapping:
+    active: true
+    includeElvis: true
+  DataClassShouldBeImmutable:
+    active: true
+  EqualsNullCall:
+    active: true
+  EqualsOnSignatureLine:
+    active: true
+  ExplicitCollectionElementAccessMethod:
+    active: true
+  ExplicitItLambdaParameter:
+    active: true
+  MaxLineLength:
+    # Default is 120
+    maxLineLength: 160
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: false
+  AbstractClassCanBeConcreteClass:
+    active: true
+  AbstractClassCanBeInterface:
+    active: true
+  FunctionOnlyReturningConstant:
+    active: true
+  UnusedPrivateFunction:
+    active: true
+  DestructuringDeclarationWithTooManyEntries:
+    active: true
+    maxDestructuringEntries: 5
+  UnusedParameter:
+    active: true
+  UnnecessaryInnerClass:
+    active: true
+  UnnecessaryParentheses:
+    active: true
+    allowForUnclearPrecedence: false
+  RangeUntilInsteadOfRangeTo:
+    active: true
+  UnusedImport:
+    active: true
+  UnusedPrivateProperty:
+    active: true
+  ThrowsCount:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: true
+  SerialVersionUIDInSerializableClass:
+    active: false
+  ProtectedMemberInFinalClass:
+    active: true
+  OptionalUnit:
+    active: true
+  RedundantExplicitType:
+    active: true
+  TrailingWhitespace:
+    active: true
+  UnderscoresInNumericLiterals:
+    active: true
+    acceptableLength: 4
+    allowNonStandardGrouping: false
+  UnnecessaryBackticks:
+    active: true
+  UnnecessaryBracesAroundTrailingLambda:
+    active: true
+  UseDataClass:
+    active: true
+    allowVars: false
+  UnusedVariable:
+    active: true
+  VarCouldBeVal:
+    active: true
+  ObjectLiteralToLambda:
+    active: true
+  ForbiddenVoid:
+    active: true
+  AvoidDollarLiteralInterpolation:
+    active: true
+  CollapseAnnotationUseSiteTargets:
+    active: true
+  UnnecessaryCompanionObjectAccess:
+    active: true
+  UnnecessaryChainedSafeCall:
+    active: true
+  # Disabled: we often declare small related types in the same file, e.g. a State and its sealed sub-states (300+ files).
+  OneTopLevelClassOrObjectPerFile:
+    active: false
+  StringShouldBeRawString:
+    active: true
+    # Do not count line breaks and tabs: short strings containing them are not more readable as multiline raw strings.
+    ignoredCharacters: [ '\n', '\t' ]
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  SuspendFunSwallowedCancellation:
+    active: true
+  SuspendFunWithCoroutineScopeReceiver:
+    active: true
+    excludes: [ '**/test/**', '**/androidTest/**' ]
+  RedundantSuspendModifier:
+    active: true
+  SuspendFunWithFlowReturnType:
+    active: true
+  InjectDispatcher:
+    active: true
+    # Tests can use the dispatchers directly
+    excludes: [ '**/test/**', '**/androidTest/**' ]
+  # Disabled: stack trace recovery is only done in debug mode, and implementing the experimental `CopyableThrowable` on
+  # all our exceptions with properties is not worth it.
+  MissingStackTraceRecoverable:
+    active: false
+
+empty-blocks:
+  EmptyFunctionBlock:
+    active: false
+  EmptySecondaryConstructor:
+    active: true
+
+potential-bugs:
+  ImplicitDefaultLocale:
+    active: true
+  # Disabled: it reports generic casts like `node as N`.
+  CastNullableToNonNullableType:
+    active: false
+  CastToNullableType:
+    active: true
+  Deprecation:
+    active: true
+  ElseCaseInsteadOfExhaustiveWhen:
+    active: true
+  ExitOutsideMain:
+    active: true
+  # Disabled: we use expression bodies returning Unit a lot, e.g. `fun FooPreview() = ElementPreview { ... }`.
+  ImplicitUnitReturnType:
+    active: false
+    allowExplicitReturnType: false
+  MissingPackageDeclaration:
+    active: true
+    excludes: [ '**/*.kts' ]
+  NullCheckOnMutableProperty:
+    active: true
+  # Disabled: most of the reported strings are logs, test and error messages, where printing "null" is the expected behaviour.
+  NullableToStringCall:
+    active: false
+  # Disabled: mostly false positives, e.g. a property used in a function body before its declaration.
+  PropertyUsedBeforeDeclaration:
+    active: false
+  UnconditionalJumpStatementInLoop:
+    active: true
+  UnnecessaryNotNullCheck:
+    active: true
+  UnreachableCode:
+    active: true
+  IgnoredReturnValue:
+    active: true
+  UnnecessaryNotNullOperator:
+    active: true
+  UnsafeCallOnNullableType:
+    active: true
+  EqualsWithHashCodeUseSameFields:
+    active: true
+  IgnoredJavaDefaultMethod:
+    active: true
+
+standard-library:
+  AlsoCouldBeApply:
+    active: true
+  ArrayPrimitive:
+    active: true
+  # Disabled: not useful for the small collections we use.
+  CouldBeSequence:
+    active: false
+  DontDowncastCollectionTypes:
+    active: true
+  DoubleMutabilityForCollection:
+    active: true
+  MapGetWithNotNullAssertionOperator:
+    active: true
+  TrimMultilineRawString:
+    active: true
+    trimmingMethods:
+      - 'trimIndent'
+      - 'trimMargin'
+  UnnecessaryApply:
+    active: true
+  UnnecessaryLet:
+    active: true
+  UseCheckOrError:
+    active: true
+  UseEmptyCounterpart:
+    active: true
+  UseIfEmptyOrIfBlank:
+    active: true
+  UseLet:
+    active: true
+  UseOrEmpty:
+    active: true
+  UseSumOfInsteadOfFlatMapSize:
+    active: true
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: true
+  ThrowingExceptionsWithoutMessageOrCause:
+    active: true
+  TooGenericExceptionThrown:
+    active: true
+  InstanceOfCheckForException:
+    active: true
+  # Disabled: we use objects in sealed exception hierarchies on purpose.
+  ObjectExtendsThrowable:
+    active: false
+
+complexity:
+  TooManyFunctions:
+    active: false
+  LongMethod:
+    active: false
+  LongParameterList:
+    active: false
+  CyclomaticComplexMethod:
+    active: false
+  NestedBlockDepth:
+    active: false
+  ComplexCondition:
+    active: true
+  LargeClass:
+    active: true
+    # Do not report large test classes.
+    excludes: [ '**/test/**', '**/androidTest/**' ]
+
+naming:
+  VariableNaming:
+    active: true
+  TopLevelPropertyNaming:
+    active: true
+  FunctionNaming:
+    active: true
+    ignoreAnnotated: [ 'Composable' ]
+  LambdaParameterNaming:
+    active: true
+  # Disabled: it reports names like `isAppActiveFlow: Flow<Boolean>`.
+  NonBooleanPropertyPrefixedWithIs:
+    active: false
+  VariableMaxLength:
+    active: true
+  NoNameShadowing:
+    active: true
+
+performance:
+  SpreadOperator:
+    active: false
+  UnnecessaryPartOfBinaryExpression:
+    active: true
+  UnnecessarySubjectlessWhen:
+    active: true
+
+# Note: all rules for `comments` are disabled by default, but I put them here to be aware of their existence
+comments:
+  AbsentOrWrongFileLicense:
+    active: false
+  DocumentationOverPrivateFunction:
+    active: false
+  DocumentationOverPrivateProperty:
+    active: false
+  DeprecatedBlockTag:
+    active: true
+  EndOfSentenceFormat:
+    active: true
+  OutdatedDocumentation:
+    active: true
+    allowParamOnConstructorProperties: true
+  UndocumentedPublicClass:
+    active: false
+  UndocumentedPublicFunction:
+    active: false
+  UndocumentedPublicProperty:
+    active: false
+
+Compose:
+  CompositionLocalAllowlist:
+    active: true
+    # You can optionally define a list of CompositionLocals that are allowed here
+    allowedCompositionLocals:
+      - LocalCompoundColors
+      - LocalEventContentValidationState
+      - LocalSnackbarDispatcher
+      - LocalCameraPositionState
+      - LocalMapTilerConfig
+      - LocalMediaItemPresenterFactories
+      - LocalTimelineItemPresenterFactories
+      - LocalRoomMemberProfilesCache
+      - LocalMentionSpanUpdater
+      - LocalAnalyticsService
+      - LocalBuildMeta
+      - LocalUiTestMode
+      - LocalSdkIntVersionProvider
+      - LocalTimelineEventRendererConfig
+      - LocalMentionDisplayNames
+  CompositionLocalNaming:
+    active: true
+  ContentEmitterReturningValues:
+    active: true
+    # You can optionally add your own composables here
+    # contentEmitters: MyComposable,MyOtherComposable
+  ModifierComposable:
+    active: true
+  ModifierMissing:
+    active: true
+  ModifierReused:
+    active: true
+  ModifierWithoutDefault:
+    active: true
+  MultipleEmitters:
+    active: true
+    # You can optionally add your own composables here
+    # contentEmitters: MyComposable,MyOtherComposable
+  MutableParams:
+    active: true
+  ComposableNaming:
+    active: true
+    # You can optionally disable the checks in this rule for regex matches against the composable name (e.g. molecule presenters)
+    # allowedComposableFunctionNames: .*Presenter,.*MoleculePresenter
+  ComposableParamOrder:
+    active: true
+  PreviewAnnotationNaming:
+    active: true
+  PreviewPublic:
+    active: true
+    # You can optionally disable that only previews with @PreviewParameter are flagged
+    previewPublicOnlyIfParams: false
+  RememberMissing:
+    active: true
+  UnstableCollections:
+    active: true
+  # Disabled: its suggestion (`SideEffect`) does not take keys and runs on every recomposition.
+  UnnecessaryLaunchedEffect:
+    active: false
+  MissingReadOnlyComposable:
+    active: true
+  UnnecessaryComposable:
+    active: true
+  MissingNonRestartableComposable:
+    active: true
+  VarsWithoutStateBacking:
+    active: true
+  ModifierShouldBeForwardedToEveryBranch:
+    active: true
+
+# Custom rules from :tests:detekt-rules. Since detekt 2, a rule only runs if it is listed in the configuration.
+ElementXRules:
+  RunCatchingNotAllowed:
+    active: true
+  ByPreferencesDataStoreNotAllowed:
+    active: true

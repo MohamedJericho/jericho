@@ -1,0 +1,61 @@
+name: JERICHO APK
+
+# Builds the JERICHO fork (fdroid flavour = UnifiedPush, no Google services) and uploads a signed release APK.
+on:
+  workflow_dispatch:
+  push:
+    branches: [jericho]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    name: Build JERICHO APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+        with:
+          free-disk-space: 'true'
+          setup-gradle: 'true'
+          gradle-cache-read-only: 'false'
+      - name: Decode signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.JERICHO_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "JERICHO_KEYSTORE_B64 secret is missing"; exit 1; fi
+          mkdir -p app/signature
+          printf '%s' "$KEYSTORE_B64" | base64 -d > app/signature/jericho.keystore
+          ls -l app/signature/jericho.keystore
+      - name: Assemble fdroid release APK
+        env:
+          JERICHO_STORE_FILE: signature/jericho.keystore
+          JERICHO_STORE_PASSWORD: ${{ secrets.JERICHO_STORE_PASSWORD }}
+          JERICHO_KEY_ALIAS: ${{ secrets.JERICHO_KEY_ALIAS }}
+          JERICHO_KEY_PASSWORD: ${{ secrets.JERICHO_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleFdroidRelease --stacktrace
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: jericho-apk
+          path: |
+            app/build/outputs/apk/fdroid/release/*.apk
+          if-no-files-found: error
+      - name: Show APK details
+        run: |
+          ls -l app/build/outputs/apk/fdroid/release/
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs app/build/outputs/apk/fdroid/release/*universal*.apk || true
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-$(date -u +%Y%m%d-%H%M%S)"
+          APK="$(ls app/build/outputs/apk/fdroid/release/*universal*.apk | head -1)"
+          cp "$APK" /tmp/JERICHO.apk
+          gh release create "$TAG" /tmp/JERICHO.apk --title "JERICHO $TAG" --notes "Automatic build of ${GITHUB_SHA} on the fdroid flavour (UnifiedPush)." || true
