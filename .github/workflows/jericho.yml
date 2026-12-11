@@ -5,6 +5,13 @@ on:
   workflow_dispatch:
   push:
     branches: [jericho]
+    paths-ignore:
+      - 'nearby/**'
+      - '.github/workflows/nearby.yml'
+
+concurrency:
+  group: jericho-apk-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -28,6 +35,9 @@ jobs:
       - name: Decode signing keystore
         env:
           KEYSTORE_B64: ${{ secrets.JERICHO_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.JERICHO_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JERICHO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.JERICHO_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
             echo "No JERICHO_KEYSTORE_B64 secret: building a test APK signed with the debug key."
@@ -36,12 +46,13 @@ jobs:
           mkdir -p app/signature
           printf '%s' "$KEYSTORE_B64" | base64 -d > app/signature/jericho.keystore
           ls -l app/signature/jericho.keystore
+          {
+            echo "JERICHO_STORE_FILE=signature/jericho.keystore"
+            echo "JERICHO_STORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "JERICHO_KEY_ALIAS=$KEY_ALIAS"
+            echo "JERICHO_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
       - name: Assemble fdroid release APK
-        env:
-          JERICHO_STORE_FILE: signature/jericho.keystore
-          JERICHO_STORE_PASSWORD: ${{ secrets.JERICHO_STORE_PASSWORD }}
-          JERICHO_KEY_ALIAS: ${{ secrets.JERICHO_KEY_ALIAS }}
-          JERICHO_KEY_PASSWORD: ${{ secrets.JERICHO_KEY_PASSWORD }}
         run: |
           set -o pipefail
           ./gradlew :app:assembleFdroidRelease --stacktrace 2>&1 | tee /tmp/gradle.log

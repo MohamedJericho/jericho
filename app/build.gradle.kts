@@ -110,7 +110,7 @@ android {
         // JERICHO: optional release signing, supplied from the environment (CI) or gradle properties (local).
         // When it is absent, the release build keeps signing with the debug key so a build never breaks.
         val jerichoStoreFile = environmentOrGradleValue("JERICHO_STORE_FILE", "signing.jericho.storeFile")
-        if (!jerichoStoreFile.isNullOrBlank()) {
+        if (!jerichoStoreFile.isNullOrBlank() && file(jerichoStoreFile).exists()) {
             register("jericho") {
                 keyAlias = environmentOrGradleValue("JERICHO_KEY_ALIAS", "signing.jericho.keyAlias")
                 keyPassword = environmentOrGradleValue("JERICHO_KEY_PASSWORD", "signing.jericho.keyPassword")
