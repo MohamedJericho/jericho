@@ -1,0 +1,60 @@
+name: JERICHO emulator check
+
+# Installs the published APK on an emulator and drives its matrix.org login screen.
+# Kept separate from the build so it can be re-run without a Gradle build.
+on:
+  workflow_dispatch:
+  push:
+    branches: [jericho]
+    paths:
+      - '.github/workflows/emulator.yml'
+      - '.github/scripts/emulator-login.sh'
+
+permissions:
+  contents: write
+
+jobs:
+  emulator:
+    name: Emulator install and login check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download the published APK
+        run: |
+          mkdir -p apk
+          curl -sSL -o apk/JERICHO-universal.apk https://github.com/MohamedJericho/jericho/releases/download/jericho-latest/JERICHO-universal.apk
+          ls -l apk/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the app on an emulator
+        id: emu
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/emulator-login.sh
+      - name: Publish the emulator evidence
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          TAG=emulator-latest
+          ls -l emulator-shots/ || true
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" emulator-shots/* --title "JERICHO emulator evidence" --notes "Emulator run of the published APK. uis.txt holds every UI dump the script saw; the png files are screenshots. Result: ${{ steps.emu.outcome }}." || true
+      - name: Fail the job when the app did not reach matrix.org
+        if: steps.emu.outcome != 'success'
+        run: |
+          echo "::error::The emulator check failed. Evidence: https://github.com/MohamedJericho/jericho/releases/tag/emulator-latest"
+          exit 1

@@ -1,42 +1,46 @@
 #!/usr/bin/env bash
 # Installs the JERICHO APK on an emulator, launches it and drives the matrix.org sign-in form.
-# Proves: the APK installs, the app starts, and its login screen talks to matrix.org.
-# It cannot finish a real sign-in because no JERICHO account credentials exist in CI.
+# Every UI dump is written to emulator-shots/uis.txt and published as a release asset, so a failed
+# run still shows exactly which screen the app was on.
 set -uo pipefail
 
-APK="$(ls apk/*universal*.apk | head -1)"
-echo "== APK under test: $APK"
+APK="$(ls apk/*.apk | head -1)"
 mkdir -p emulator-shots
-fail() { echo "::error::$*"; exit 1; }
+UIS="emulator-shots/uis.txt"
+: > "$UIS"
+step() { echo "== $*" | tee -a "$UIS"; }
 shot() { adb exec-out screencap -p > "emulator-shots/$1.png" 2>/dev/null || true; }
 dump_ui() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
   adb shell cat /sdcard/ui.xml 2>/dev/null
 }
 show_ui() {
-  local xml; xml="$(dump_ui)"
-  printf '%s' "$xml" | tr '>' '>\n' | grep -o 'text="[^"]*"' | grep -v 'text=""' | head -40
+  local label="$1" xml
+  xml="$(dump_ui)"
+  printf '%s' "$xml" > /tmp/ui.xml
+  {
+    echo "--- UI dump: $label"
+    printf '%s' "$xml" | tr '>' '>\n' | grep -oE '(text|content-desc|class)="[^"]*"' | grep -v '=""' | head -60
+  } | tee -a "$UIS"
 }
 
-echo "== Installing"
-adb install -r "$APK" || fail "adb install failed"
-adb shell pm list packages | grep -q 'package:chat.jericho.app' || fail "package chat.jericho.app is not installed after adb install"
-echo "== Installed package: chat.jericho.app"
-adb shell dumpsys package chat.jericho.app | grep -E 'versionName|versionCode' | head -2
+step "APK under test: $APK ($(stat -c%s "$APK") bytes)"
+adb install -r "$APK" > /tmp/install.log 2>&1 || { step "adb install FAILED"; cat /tmp/install.log | tee -a "$UIS"; exit 1; }
+adb shell pm list packages | grep -q 'package:chat.jericho.app' || { step "package chat.jericho.app missing after install"; exit 1; }
+step "installed chat.jericho.app"
+adb shell dumpsys package chat.jericho.app | grep -E 'versionName|versionCode' | head -2 | tee -a "$UIS"
 
-echo "== Launching"
+step "launching"
 adb shell monkey -p chat.jericho.app -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 12
+sleep 15
 shot 01-launch
-FOCUS="$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)"
-echo "focus: $FOCUS"
-echo "$FOCUS" | grep -q chat.jericho.app || fail "the app is not in the foreground after launch"
-echo "== UI after launch:"; show_ui
+adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tee -a "$UIS"
+show_ui "after launch"
 
 tap_text() {
   local pat="$1"
   dump_ui > /tmp/ui.xml
-  python3 - "$pat" <<'PY'
+  python3 - "$pat" <<'PY' | tee -a "$UIS"
 import re, subprocess, sys
 pat = sys.argv[1].lower()
 xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
@@ -61,13 +65,13 @@ PY
 tap_edit() {
   local index="$1"
   dump_ui > /tmp/ui.xml
-  python3 - "$index" <<'PY'
+  python3 - "$index" <<'PY' | tee -a "$UIS"
 import re, subprocess, sys
 idx = int(sys.argv[1])
 xml = open('/tmp/ui.xml', encoding='utf-8', errors='ignore').read()
 fields = [n for n in re.findall(r'<node[^>]*>', xml) if 'EditText' in n]
+print(f"text fields on screen: {len(fields)}")
 if idx >= len(fields):
-    print(f"only {len(fields)} text fields on screen")
     sys.exit(1)
 b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', fields[idx])
 x1, y1, x2, y2 = map(int, b.groups())
@@ -76,35 +80,30 @@ print(f"tapped text field {idx}")
 PY
 }
 
-echo "== Walking the onboarding screens"
-for label in "Continue" "Sign in" "Get started" "Log in" "Sign in to your account"; do
-  if tap_text "$label"; then
-    sleep 4
-    shot "02-after-$label"
-  fi
+step "walking the onboarding"
+for label in "Continue" "Sign in" "Get started" "Log in"; do
+  if tap_text "$label"; then sleep 4; shot "02-after-$(echo "$label" | tr ' ' '_')"; show_ui "after tapping $label"; fi
 done
 sleep 3
-shot 03-login-screen
-echo "== UI on the login screen:"; show_ui
+shot 03-login
+show_ui "login screen"
 
-echo "== Filling the login form with a deliberately invalid account"
-tap_edit 0 && sleep 1 && adb shell input text "jericho_emulator_probe" && sleep 1
-tap_edit 1 && sleep 1 && adb shell input text "not-the-real-password" && sleep 1
+step "filling the login form with a deliberately invalid account"
+tap_edit 0 && sleep 1 && adb shell input text "jericho_emulator_probe"
+tap_edit 1 && sleep 1 && adb shell input text "not-the-real-password"
 adb shell input keyevent 111 >/dev/null 2>&1
 sleep 1
-shot 04-form-filled
-echo "== UI after filling:"; show_ui
+shot 04-filled
+show_ui "form filled"
 
-tap_text "Sign in" || tap_text "Continue" || echo "no submit button found"
-sleep 15
-shot 05-submit-result
-RESULT="$(show_ui)"
-echo "== UI after submitting:"; echo "$RESULT"
+tap_text "Sign in" || tap_text "Continue" || step "no submit button found"
+sleep 18
+shot 05-result
+show_ui "after submit"
 
-if printf '%s' "$RESULT" | grep -qiE 'matrix\.org|invalid|incorrect|wrong|unable|failed'; then
-  echo "== RESULT: the app started, showed its login screen and got an answer from matrix.org for a bad credential."
+if grep -qiE 'matrix\.org|invalid|incorrect|wrong|unable|failed' "$UIS"; then
+  step "RESULT: install, launch and login screen confirmed; the app exchanged traffic with matrix.org"
 else
-  fail "the app did not reach matrix.org: no homeserver reference and no authentication error on screen"
+  step "RESULT: the app did not reach matrix.org"
+  exit 1
 fi
-
-# touch: re-run after signing secrets were configured

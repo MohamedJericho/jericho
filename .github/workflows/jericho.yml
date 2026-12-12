@@ -121,39 +121,3 @@ jobs:
           if [ -n "$ARM" ]; then cp "$ARM" /tmp/JERICHO.apk; FILES="/tmp/JERICHO.apk /tmp/JERICHO-universal.apk"; fi
           gh release delete jericho-latest --yes --cleanup-tag || true
           gh release create jericho-latest $FILES --title "JERICHO - latest build" --notes "Built from ${GITHUB_SHA}. Flavour: fdroid (UnifiedPush, no Google services). Signed with the JERICHO release certificate, SHA-256 ${SIGNER_SHA256}. JERICHO.apk is the arm64 build for modern phones; JERICHO-universal.apk runs on any phone and is larger."
-
-  emulator:
-    name: Emulator install and login check
-    runs-on: ubuntu-latest
-    needs: apk
-    timeout-minutes: 45
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Download the APK
-        uses: actions/download-artifact@v4
-        with:
-          name: jericho-apk
-          path: apk
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Run the app on an emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 31
-          target: default
-          arch: x86_64
-          profile: pixel_5
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash .github/scripts/emulator-login.sh
-      - name: Upload emulator screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: emulator-screenshots
-          path: emulator-shots/
-          if-no-files-found: warn
