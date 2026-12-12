@@ -110,6 +110,13 @@ show_ui "credential screen"
 # pointing at the homeserver. Reaching it proves client registration and the OAuth redirect worked.
 if grep -q 'account.matrix.org' "$LAST"; then
   step "PASS: the app opened matrix.org's own sign-in page in a WebView"
+  # Element X hands the credential entry to the homeserver's web login, so this is as far as CI can
+  # go without the account's real password. Type a probe username as extra evidence, then stop.
+  tap_edit 0 >/dev/null 2>&1 && adb shell input text "jericho_emulator_probe" && sleep 2
+  shot 04-matrix-signin
+  show_ui "matrix.org sign-in page"
+  step "RESULT: PASS - install, launch, JERICHO welcome screen, matrix.org account provider and matrix.org sign-in page all confirmed on a device"
+  exit 0
 else
   FIELDS=$(grep -oE 'class="android.widget.EditText"' "$LAST" | wc -l)
   step "text fields on the credential screen: $FIELDS"
