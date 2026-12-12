@@ -74,16 +74,26 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew :app:assembleFdroidRelease --stacktrace 2>&1 | tee /tmp/gradle.log
+      - name: Show which signing config each variant uses
+        run: |
+          ls -l app/signature/ || true
+          ./gradlew :app:signingReport 2>&1 | grep -iE "Variant|Config|Store|Alias|SHA-256|Valid" | head -40 || true
       - name: Verify the APK carries the JERICHO certificate
         run: |
-          set -e
+          set -uo pipefail
           APK="$(ls $APK_DIR/*universal*.apk | head -1)"
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | tee /tmp/certs.txt
+          echo "APK under test: $APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -name apksigner -type f | sort -V | tail -1)"
+          echo "apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/certs.txt
           if grep -q "CN=Android Debug" /tmp/certs.txt; then
             echo "::error::The APK is signed with the public Android debug key. Refusing to publish it."
             exit 1
           fi
-          grep -q "CN=JERICHO" /tmp/certs.txt || { echo "::error::The APK signer is not the JERICHO certificate."; exit 1; }
+          if ! grep -q "CN=JERICHO" /tmp/certs.txt; then
+            echo "::error::The APK signer is not the JERICHO certificate. Certificate lines above."
+            exit 1
+          fi
           echo "SIGNER_SHA256=$(grep -m1 'SHA-256 digest' /tmp/certs.txt | awk '{print $NF}')" >> "$GITHUB_ENV"
       - name: Publish the Gradle log when the build fails
         if: failure()
