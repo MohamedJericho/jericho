@@ -11,7 +11,9 @@ package config
 object BuildTimeConfig {
     const val APPLICATION_ID = "chat.jericho.app"
     const val APPLICATION_NAME = "JERICHO"
-    val METADATA_HOST_REVERSED: String? = "chat.jericho"
+    // Must stay on Element's scheme: matrix.org's OAuth server rejects a custom redirect_uri at
+    // dynamic client registration ("invalid_redirect_uri"), which blocks sign-in entirely.
+    val METADATA_HOST_REVERSED: String? = "io.element.android"
     val OAUTH_CLIENT_URL_PATH: String? = "apps/android"
     val URL_WEBSITE: String? = null
     val URL_LOGO: String? = null
