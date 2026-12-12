@@ -15,7 +15,9 @@ object BuildTimeConfig {
     // dynamic client registration ("invalid_redirect_uri"), which blocks sign-in entirely.
     val METADATA_HOST_REVERSED: String? = "io.element.android"
     val OAUTH_CLIENT_URL_PATH: String? = "apps/android"
-    val URL_WEBSITE: String? = null
+    // matrix.org's OAuth server rejects client registration without a client_uri, and the app
+    // derives client_uri from this value. Leaving it null blocks sign-in entirely.
+    val URL_WEBSITE: String? = "https://element.io"
     val URL_LOGO: String? = null
     val URL_COPYRIGHT: String? = null
     val URL_ACCEPTABLE_USE: String? = null
