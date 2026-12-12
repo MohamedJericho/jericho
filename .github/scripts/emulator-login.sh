@@ -106,3 +106,5 @@ if printf '%s' "$RESULT" | grep -qiE 'matrix\.org|invalid|incorrect|wrong|unable
 else
   fail "the app did not reach matrix.org: no homeserver reference and no authentication error on screen"
 fi
+
+# touch: re-run after signing secrets were configured
