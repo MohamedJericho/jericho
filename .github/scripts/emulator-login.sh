@@ -98,20 +98,28 @@ sleep 6
 shot 02-manual-signin
 show_ui "manual sign-in screen"
 
+grep -q 'text="matrix.org"' "$LAST" || fail "the account provider field does not default to matrix.org"
+step "account provider field shows matrix.org"
+
+step "continuing to the credential screen"
+tap_text "Continue" exact || fail "no Continue button on the account provider screen"
+sleep 6
+shot 03-credentials
+show_ui "credential screen"
 FIELDS=$(grep -oE 'class="android.widget.EditText"' "$LAST" | wc -l)
-step "text fields on the manual sign-in screen: $FIELDS"
-[ "$FIELDS" -ge 2 ] || fail "the sign-in screen did not render its username and password fields"
+step "text fields on the credential screen: $FIELDS"
+[ "$FIELDS" -ge 2 ] || fail "the credential screen did not render its username and password fields"
 
 step "filling a deliberately invalid account and submitting"
 tap_edit 0; sleep 1; adb shell input text "jericho_emulator_probe"; sleep 1
 tap_edit 1; sleep 1; adb shell input text "not-the-real-password"; sleep 1
 adb shell input keyevent 111 >/dev/null 2>&1
 sleep 1
-shot 03-filled
+shot 04-filled
 show_ui "form filled"
 tap_text "Sign in" exact || tap_text "Sign in" || fail "no submit button on the sign-in screen"
 sleep 20
-shot 04-result
+shot 05-result
 show_ui "after submit"
 
 FINAL=$(tr '<' '\n' < "$LAST" | grep -oE 'text="[^"]*"' | tr '\n' ' ')
