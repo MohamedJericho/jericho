@@ -1,6 +1,7 @@
 name: JERICHO APK
 
-# Builds the JERICHO fork (fdroid flavour = UnifiedPush, no Google services) and uploads a signed release APK.
+# Builds the JERICHO fork (fdroid flavour = UnifiedPush, no Google services) and uploads a release APK
+# signed with the JERICHO release key. The build fails rather than publishing an unsigned-for-release APK.
 on:
   workflow_dispatch:
   push:
@@ -16,6 +17,9 @@ concurrency:
 permissions:
   contents: write
 
+env:
+  APK_DIR: app/build/outputs/apk/fdroid/release
+
 jobs:
   apk:
     name: Build JERICHO APK
@@ -26,6 +30,23 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Require the JERICHO signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.JERICHO_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.JERICHO_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.JERICHO_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.JERICHO_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_B64" ] || missing="$missing JERICHO_KEYSTORE_B64"
+          [ -n "$STORE_PASSWORD" ] || missing="$missing JERICHO_STORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing JERICHO_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing JERICHO_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Release signing secrets are missing:$missing. Refusing to build a release APK that would only be signed with the public debug key."
+            exit 1
+          fi
+          echo "All four signing secrets are present."
       - name: Setup build environment
         uses: ./.github/actions/setup-build
         with:
@@ -39,10 +60,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.JERICHO_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.JERICHO_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "No JERICHO_KEYSTORE_B64 secret: building a test APK signed with the debug key."
-            exit 0
-          fi
+          set -e
           mkdir -p app/signature
           printf '%s' "$KEYSTORE_B64" | base64 -d > app/signature/jericho.keystore
           ls -l app/signature/jericho.keystore
@@ -56,34 +74,76 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew :app:assembleFdroidRelease --stacktrace 2>&1 | tee /tmp/gradle.log
+      - name: Verify the APK carries the JERICHO certificate
+        run: |
+          set -e
+          APK="$(ls $APK_DIR/*universal*.apk | head -1)"
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "$APK" | tee /tmp/certs.txt
+          if grep -q "CN=Android Debug" /tmp/certs.txt; then
+            echo "::error::The APK is signed with the public Android debug key. Refusing to publish it."
+            exit 1
+          fi
+          grep -q "CN=JERICHO" /tmp/certs.txt || { echo "::error::The APK signer is not the JERICHO certificate."; exit 1; }
+          echo "SIGNER_SHA256=$(grep -m1 'SHA-256 digest' /tmp/certs.txt | awk '{print $NF}')" >> "$GITHUB_ENV"
       - name: Publish the Gradle log when the build fails
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tail -c 150000 /tmp/gradle.log > /tmp/gradle-tail.log || true
+          tail -c 150000 /tmp/gradle.log > /tmp/gradle-tail.log 2>/dev/null || true
           TAG="log-$(date -u +%Y%m%d-%H%M%S)"
           gh release create "$TAG" /tmp/gradle-tail.log --title "Build log $TAG" --notes "Gradle log tail of the failed build" || true
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: jericho-apk
-          path: |
-            app/build/outputs/apk/fdroid/release/*.apk
+          path: ${{ env.APK_DIR }}/*.apk
           if-no-files-found: error
-      - name: Show APK details
-        run: |
-          ls -l app/build/outputs/apk/fdroid/release/
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs app/build/outputs/apk/fdroid/release/*universal*.apk || true
       - name: Publish APK as a release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          UNI="$(ls app/build/outputs/apk/fdroid/release/*universal*.apk | head -1)"
+          UNI="$(ls $APK_DIR/*universal*.apk | head -1)"
           cp "$UNI" /tmp/JERICHO-universal.apk
           FILES="/tmp/JERICHO-universal.apk"
-          ARM="$(ls app/build/outputs/apk/fdroid/release/*arm64-v8a*.apk 2>/dev/null | head -1 || true)"
+          ARM="$(ls $APK_DIR/*arm64-v8a*.apk 2>/dev/null | head -1 || true)"
           if [ -n "$ARM" ]; then cp "$ARM" /tmp/JERICHO.apk; FILES="/tmp/JERICHO.apk /tmp/JERICHO-universal.apk"; fi
           gh release delete jericho-latest --yes --cleanup-tag || true
-          gh release create jericho-latest $FILES --title "JERICHO - latest build" --notes "Built from ${GITHUB_SHA}. Flavour: fdroid (UnifiedPush, no Google services). JERICHO.apk is the arm64 build for modern phones; JERICHO-universal.apk runs on any phone and is larger."
+          gh release create jericho-latest $FILES --title "JERICHO - latest build" --notes "Built from ${GITHUB_SHA}. Flavour: fdroid (UnifiedPush, no Google services). Signed with the JERICHO release certificate, SHA-256 ${SIGNER_SHA256}. JERICHO.apk is the arm64 build for modern phones; JERICHO-universal.apk runs on any phone and is larger."
+
+  emulator:
+    name: Emulator install and login check
+    runs-on: ubuntu-latest
+    needs: apk
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download the APK
+        uses: actions/download-artifact@v4
+        with:
+          name: jericho-apk
+          path: apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash .github/scripts/emulator-login.sh
+      - name: Upload emulator screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-screenshots
+          path: emulator-shots/
+          if-no-files-found: warn
