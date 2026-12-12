@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -139,13 +140,10 @@ private fun AddFirstAccountScaffold(
             Box(
                 modifier = Modifier.fillMaxSize(),
             ) {
-                if (state.onBoardingLogoResId != null) {
-                    OnBoardingLogo(
-                        onBoardingLogoResId = state.onBoardingLogoResId,
-                    )
-                } else {
-                    OnBoardingContent(state = state)
-                }
+                OnBoardingContent(
+                    state = state,
+                    logoResId = state.onBoardingLogoResId,
+                )
                 if (state.showDeveloperSettings) {
                     IconButton(
                         onClick = onDeveloperSettingsClick,
@@ -202,7 +200,10 @@ private fun AddOtherAccountScaffold(
 }
 
 @Composable
-private fun OnBoardingContent(state: OnBoardingState) {
+private fun OnBoardingContent(
+    state: OnBoardingState,
+    logoResId: Int? = null,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -213,10 +214,18 @@ private fun OnBoardingContent(state: OnBoardingState) {
                 verticalBias = -0.4f
             )
         ) {
-            ElementLogoAtom(
-                size = ElementLogoAtomSize.Large,
-                modifier = Modifier.padding(top = ElementLogoAtomSize.Large.shadowRadius / 2)
-            )
+            if (logoResId != null) {
+                Image(
+                    painter = painterResource(id = logoResId),
+                    contentDescription = null,
+                    modifier = Modifier.size(180.dp),
+                )
+            } else {
+                ElementLogoAtom(
+                    size = ElementLogoAtomSize.Large,
+                    modifier = Modifier.padding(top = ElementLogoAtomSize.Large.shadowRadius / 2)
+                )
+            }
         }
         Box(
             modifier = Modifier.fillMaxSize(),

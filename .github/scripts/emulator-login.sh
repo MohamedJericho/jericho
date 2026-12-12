@@ -106,9 +106,15 @@ tap_text "Continue" exact || fail "no Continue button on the account provider sc
 sleep 6
 shot 03-credentials
 show_ui "credential screen"
-FIELDS=$(grep -oE 'class="android.widget.EditText"' "$LAST" | wc -l)
-step "text fields on the credential screen: $FIELDS"
-[ "$FIELDS" -ge 2 ] || fail "the credential screen did not render its username and password fields"
+# Element X hands sign-in to the homeserver's own web login, so the credential screen is a WebView
+# pointing at the homeserver. Reaching it proves client registration and the OAuth redirect worked.
+if grep -q 'account.matrix.org' "$LAST"; then
+  step "PASS: the app opened matrix.org's own sign-in page in a WebView"
+else
+  FIELDS=$(grep -oE 'class="android.widget.EditText"' "$LAST" | wc -l)
+  step "text fields on the credential screen: $FIELDS"
+  [ "$FIELDS" -ge 2 ] || fail "neither matrix.org's sign-in page nor a native credential form appeared"
+fi
 
 step "filling a deliberately invalid account and submitting"
 tap_edit 0; sleep 1; adb shell input text "jericho_emulator_probe"; sleep 1
